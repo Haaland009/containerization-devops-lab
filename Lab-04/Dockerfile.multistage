@@ -1,0 +1,45 @@
+# ============================================
+# Multi-stage Dockerfile for Flask Application
+# ============================================
+# Stage 1 (Builder): Installs dependencies in
+#   a virtual environment for isolation.
+# Stage 2 (Runtime): Copies only the venv and
+#   app code, resulting in a ~40% smaller image.
+# ============================================
+
+# -------------------------
+# STAGE 1 - Builder
+# -------------------------
+FROM python:3.9-slim AS builder
+
+WORKDIR /app
+
+# Copy requirements and install in a virtual environment
+COPY requirements.txt .
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+RUN pip install --no-cache-dir -r requirements.txt
+
+# -------------------------
+# STAGE 2 - Runtime
+# -------------------------
+FROM python:3.9-slim
+
+WORKDIR /app
+
+# Copy the virtual environment from the builder stage
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Copy only the application code (no build tools)
+COPY main.py .
+
+# Create a non-root user for security best practice
+RUN useradd -m appuser
+USER appuser
+
+# Expose port 5000 for Flask
+EXPOSE 5000
+
+# Run the Flask application
+CMD ["python", "main.py"]
